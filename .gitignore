@@ -13,5 +13,6 @@ dist/
 # Environment & OS files
 .env
 .env.*
+backend/data/
 .DS_Store
 Thumbs.db
