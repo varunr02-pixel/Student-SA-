@@ -469,6 +469,25 @@ export function AcademyProvider({ children }) {
     const deleteNotice = (id) => {
         setState((prev) => ({ ...prev, notices: prev.notices.filter((n) => n.id !== id) }));
     };
+    const updateFeeInstallment = (installmentId, newAmount) => {
+        const safeAmt = Math.max(0, Math.round(Number(newAmount) || 0));
+        setState((prev) => ({
+            ...prev,
+            fees: prev.fees.map((f) => f.id === installmentId
+                ? { ...f, grossAmount: safeAmt, concessionAmount: 0, netAmount: safeAmt }
+                : f),
+            auditLogs: prev.auditLogs.map((l) => l.installmentId === installmentId
+                ? { ...l, netAmount: safeAmt }
+                : l),
+        }));
+    };
+    const deleteFeeInstallment = (installmentId) => {
+        setState((prev) => ({
+            ...prev,
+            fees: prev.fees.filter((f) => f.id !== installmentId),
+            auditLogs: prev.auditLogs.filter((l) => l.installmentId !== installmentId),
+        }));
+    };
     const resetDemoData = () => {
         localStorage.removeItem(STORAGE_KEY);
         setState(loadInitialState());
@@ -502,6 +521,8 @@ export function AcademyProvider({ children }) {
             createStudentFeePlan,
             bulkGenerateBatchFees,
             confirmPayment,
+            updateFeeInstallment,
+            deleteFeeInstallment,
             addNotice,
             deleteNotice,
             resetDemoData,

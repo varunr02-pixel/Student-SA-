@@ -5,6 +5,7 @@ import {
   Check,
   CheckCircle2,
   Clock,
+  Edit3,
   Eye,
   FileCheck2,
   FileText,
@@ -31,7 +32,7 @@ const WEEKS = [
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const GRADES = ALL_GRADES;
 export function StudentWorkspace({ studentId, initialTab = 'payments', onBack }) {
-    const { students, batches, attendance, reports, fees, updateStudent, deleteStudent, toggleAttendanceCheck, upsertWeeklyReport, toggleReportPublish, createStudentFeePlan, confirmPayment, addTimetableSlot, updateTimetableSlot, deleteTimetableSlot, enableCustomTimetableForStudent, resetStudentToBatchTimetable, getEffectiveTimetableForStudent, } = useAcademy();
+    const { students, batches, attendance, reports, fees, updateStudent, deleteStudent, toggleAttendanceCheck, upsertWeeklyReport, toggleReportPublish, createStudentFeePlan, confirmPayment, updateFeeInstallment, deleteFeeInstallment, addTimetableSlot, updateTimetableSlot, deleteTimetableSlot, enableCustomTimetableForStudent, resetStudentToBatchTimetable, getEffectiveTimetableForStudent, } = useAcademy();
     const student = students.find((s) => s.id === studentId);
     const [tab, setTab] = useState(initialTab);
     // Payment modals state
@@ -49,6 +50,8 @@ export function StudentWorkspace({ studentId, initialTab = 'payments', onBack })
     const [transactionRef, setTransactionRef] = useState('');
     const [paidDate, setPaidDate] = useState(getTodayISO);
     const [receiptFee, setReceiptFee] = useState(null);
+    const [editFeeTarget, setEditFeeTarget] = useState(null);
+    const [editFeeAmount, setEditFeeAmount] = useState('');
     const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
     // Weekly report state
     const [weekIdx, setWeekIdx] = useState(0);
@@ -410,18 +413,24 @@ export function StudentWorkspace({ studentId, initialTab = 'payments', onBack })
                         <div className="text-sm font-bold text-slate-900">{formatCurrency(f.netAmount)}</div>
                       </div>
 
-                      <div className="pt-1">
+                      <div className="pt-1 flex items-center gap-2">
                         {f.status === 'Pending' ? (<button onClick={() => {
                             setConfirmTarget(f);
                             setPaidDate(getTodayISO());
                             setTransactionRef('');
-                        }} className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer">
+                        }} className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer">
                             <CheckCircle2 className="w-3.5 h-3.5"/>
                             Done Payment
-                          </button>) : (<button onClick={() => setReceiptFee(f)} className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs font-semibold cursor-pointer">
+                          </button>) : (<button onClick={() => setReceiptFee(f)} className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs font-semibold cursor-pointer">
                             <FileCheck2 className="w-3.5 h-3.5"/>
                             Receipt ({f.receiptNo})
                           </button>)}
+                        <button type="button" onClick={() => { setEditFeeTarget(f); setEditFeeAmount(String(f.netAmount)); }} title="Edit Amount" className="p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 cursor-pointer">
+                          <Edit3 className="w-4 h-4"/>
+                        </button>
+                        <button type="button" onClick={() => deleteFeeInstallment(f.id)} title="Delete Installment" className="p-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-600 cursor-pointer">
+                          <Trash2 className="w-4 h-4"/>
+                        </button>
                       </div>
                     </div>);
             }))}
@@ -472,17 +481,25 @@ export function StudentWorkspace({ studentId, initialTab = 'payments', onBack })
                             </span>
                           </td>
                           <td className="px-4 py-3 text-right">
-                            {f.status === 'Pending' ? (<button onClick={() => {
-                            setConfirmTarget(f);
-                            setPaidDate(getTodayISO());
-                            setTransactionRef('');
-                        }} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer">
-                                <CheckCircle2 className="w-3.5 h-3.5"/>
-                                Done Payment
-                              </button>) : (<button onClick={() => setReceiptFee(f)} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs font-semibold cursor-pointer">
-                                <FileCheck2 className="w-3.5 h-3.5"/>
-                                Receipt ({f.receiptNo})
-                              </button>)}
+                            <div className="inline-flex items-center justify-end gap-1.5">
+                              {f.status === 'Pending' ? (<button onClick={() => {
+                                setConfirmTarget(f);
+                                setPaidDate(getTodayISO());
+                                setTransactionRef('');
+                            }} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer">
+                                  <CheckCircle2 className="w-3.5 h-3.5"/>
+                                  Done Payment
+                                </button>) : (<button onClick={() => setReceiptFee(f)} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs font-semibold cursor-pointer">
+                                  <FileCheck2 className="w-3.5 h-3.5"/>
+                                  Receipt ({f.receiptNo})
+                                </button>)}
+                              <button type="button" onClick={() => { setEditFeeTarget(f); setEditFeeAmount(String(f.netAmount)); }} title="Edit Amount" className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 cursor-pointer">
+                                <Edit3 className="w-3.5 h-3.5"/>
+                              </button>
+                              <button type="button" onClick={() => deleteFeeInstallment(f.id)} title="Delete Installment" className="p-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-600 cursor-pointer">
+                                <Trash2 className="w-3.5 h-3.5"/>
+                              </button>
+                            </div>
                           </td>
                         </tr>);
             }))}
@@ -975,11 +992,11 @@ export function StudentWorkspace({ studentId, initialTab = 'payments', onBack })
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1">Total Fee (₹) *</label>
-                    <input type="number" min={1} required value={totalFee} onChange={(e) => setTotalFee(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold outline-none focus:border-sky-500"/>
+                    <input type="text" inputMode="numeric" required value={totalFee} onChange={(e) => setTotalFee(e.target.value.replace(/\D/g, ''))} className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold outline-none focus:border-sky-500"/>
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1">Initial Paid (₹)</label>
-                    <input type="number" min={0} value={initialPaid} onChange={(e) => setInitialPaid(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold outline-none focus:border-sky-500"/>
+                    <input type="text" inputMode="numeric" value={initialPaid} onChange={(e) => setInitialPaid(e.target.value.replace(/\D/g, ''))} className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold outline-none focus:border-sky-500"/>
                   </div>
 
                   <div>
@@ -1097,6 +1114,37 @@ export function StudentWorkspace({ studentId, initialTab = 'payments', onBack })
         </div>)}
 
       {receiptFee && (<ReceiptModal fee={receiptFee} student={student} batch={batch} onClose={() => setReceiptFee(null)}/>)}
+
+      {/* Edit Fee Amount Modal */}
+      {editFeeTarget && (<div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4 backdrop-blur-xs">
+          <form onSubmit={(e) => {
+                e.preventDefault();
+                updateFeeInstallment(editFeeTarget.id, Number(editFeeAmount) || 0);
+                setEditFeeTarget(null);
+            }} className="bg-white rounded-2xl shadow-2xl max-w-sm w-full overflow-hidden border border-slate-200">
+            <div className="px-5 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
+              <h3 className="font-bold text-slate-900 text-sm">Edit Installment Amount</h3>
+              <button type="button" onClick={() => setEditFeeTarget(null)} className="text-slate-400 hover:text-slate-700 cursor-pointer">
+                <X className="w-4 h-4"/>
+              </button>
+            </div>
+            <div className="p-5 space-y-3 text-sm">
+              <div className="text-xs text-slate-600">{editFeeTarget.title}</div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Amount (₹)</label>
+                <input type="text" inputMode="numeric" required value={editFeeAmount} onChange={(e) => setEditFeeAmount(e.target.value.replace(/\D/g, ''))} className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold outline-none focus:border-sky-500"/>
+              </div>
+            </div>
+            <div className="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex justify-end gap-2">
+              <button type="button" onClick={() => setEditFeeTarget(null)} className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 cursor-pointer">
+                Cancel
+              </button>
+              <button type="submit" className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold cursor-pointer">
+                Save Amount
+              </button>
+            </div>
+          </form>
+        </div>)}
 
       {/* Delete Student Confirmation Modal */}
       {deleteConfirmOpen && (<div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4 backdrop-blur-xs">
