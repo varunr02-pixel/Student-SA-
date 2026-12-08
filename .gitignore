@@ -6,6 +6,8 @@ dist/
 *.tsbuildinfo
 .expo/
 .expo-verify/
+.expo-verify-web/
+.expo-verify-android/
 .expo-home/
 
 # Environment & OS files
