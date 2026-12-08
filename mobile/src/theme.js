@@ -1,0 +1,18 @@
+export const COLORS = {
+  sky: '#0284c7',
+  skyDark: '#0369a1',
+  skyLight: '#e0f2fe',
+  skySoft: '#f0f9ff',
+  orange: '#f97316',
+  orangeSoft: '#fff7ed',
+  emerald: '#059669',
+  emeraldSoft: '#ecfdf5',
+  rose: '#e11d48',
+  roseSoft: '#fff1f2',
+  white: '#ffffff',
+  bg: '#f8fafc',
+  border: '#e2e8f0',
+  text: '#0f172a',
+  textMuted: '#64748b',
+  textSubtle: '#94a3b8',
+};

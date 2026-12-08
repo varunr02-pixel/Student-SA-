@@ -4,6 +4,9 @@ node_modules/
 # Build outputs
 dist/
 *.tsbuildinfo
+.expo/
+.expo-verify/
+.expo-home/
 
 # Environment & OS files
 .env
