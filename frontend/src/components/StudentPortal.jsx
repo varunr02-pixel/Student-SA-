@@ -37,7 +37,7 @@ function loadPortalTab() {
     return 'overview';
 }
 export function StudentPortal() {
-    const { session, getStudentsByPhone, batches, attendance, reports, fees, notices, academicPlanners, biometricPhones, selectChild, togglePhoneBiometric, getEffectiveTimetableForStudent, logout, } = useAcademy();
+    const { session, getStudentsByPhone, students, batches, attendance, reports, fees, notices, academicPlanners, biometricPhones, selectChild, togglePhoneBiometric, getEffectiveTimetableForStudent, logout, } = useAcademy();
     const [tab, setTab] = useState(loadPortalTab);
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
     const [notifOpen, setNotifOpen] = useState(false);
@@ -320,7 +320,7 @@ export function StudentPortal() {
           </div>)}
 
         {tab === 'overview' && (<div className="space-y-6">
-            <AcademicPlannerPanel student={activeChild} planner={childPlanner} reports={childReports} attendance={childAttendance}/>
+            <AcademicPlannerPanel student={activeChild} planner={childPlanner} reports={childReports} attendance={childAttendance} allStudents={students} allReports={reports} allAttendance={attendance} allPlanners={academicPlanners} batch={batch}/>
 
             <div className="grid md:grid-cols-2 gap-5">
               {/* Today's Timetable */}

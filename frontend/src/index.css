@@ -63,6 +63,15 @@
   }
 }
 
+@keyframes saStepBounce {
+  0%, 100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-6px) scale(1.04);
+  }
+}
+
 .sa-fade-up {
   animation: saFadeUp 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -73,4 +82,8 @@
 
 .sa-shimmer {
   animation: saShimmer 2.4s ease-in-out infinite;
+}
+
+.sa-step-bounce {
+  animation: saStepBounce 1.8s ease-in-out infinite;
 }
