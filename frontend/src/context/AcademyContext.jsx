@@ -12,7 +12,7 @@ import {
 } from '../data/seedData';
 import { addMonthsISO, formatTimeNow, getTodayISO } from '../utils';
 
-const STORAGE_KEY = 'samskruthi_academy_frontend_v1';
+const STORAGE_KEY = 'samskruthi_academy_frontend_v2';
 const SESSION_KEY = 'samskruthi_academy_session_v1';
 
 function loadInitialSession() {
@@ -42,7 +42,7 @@ function loadInitialState() {
     fees: INITIAL_FEES,
     auditLogs: INITIAL_AUDIT_LOGS,
     notices: INITIAL_NOTICES,
-    biometricPhones: ['9876543210'],
+    biometricPhones: [],
   };
 }
 
@@ -68,7 +68,7 @@ export function AcademyProvider({ children }) {
           fees: data.fees,
           auditLogs: data.auditLogs,
           notices: data.notices,
-          biometricPhones: data.biometricPhones || ['9876543210'],
+          biometricPhones: data.biometricPhones || [],
         });
       } catch {
         // Offline / static fallback continues using localStorage seamlessly
