@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
   Award,
-  BookOpen,
   Brain,
   CheckCircle2,
   Compass,
@@ -435,92 +434,6 @@ export function AcademicPlannerPanel({ student, planner, reports = [], attendanc
             );
           })}
         </div>
-      </div>
-
-      {/* 3. Animated Subject-Wise Academic Plan */}
-      <div className="sa-fade-up bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4" style={{ animationDelay: '160ms' }}>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
-              <BookOpen className="w-4 h-4 text-sky-600" />
-              Subject-Wise Academic Plan &amp; Mastery Bars
-            </h3>
-            <p className="text-xs text-slate-500">
-              Current topic, learning stage, syllabus progress, and next target dates.
-            </p>
-          </div>
-          {resolved.updatedAt && (
-            <span className="text-[11px] text-slate-400">Updated: {resolved.updatedAt}</span>
-          )}
-        </div>
-
-        {resolved.subjectPlans.length === 0 ? (
-          <p className="text-xs text-slate-500 py-4">No subjects assigned yet.</p>
-        ) : (
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-            {resolved.subjectPlans.map((sp, idx) => {
-              const pct = Math.min(100, Math.max(0, Number(sp.progress) || 0));
-              const stageBadgeClass =
-                sp.stage === 'Mastered'
-                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                  : sp.stage === 'Practicing'
-                  ? 'bg-sky-50 text-sky-700 border-sky-200'
-                  : sp.stage === 'Learning'
-                  ? 'bg-orange-50 text-orange-700 border-orange-200'
-                  : 'bg-slate-100 text-slate-600 border-slate-200';
-              return (
-                <div
-                  key={sp.subject}
-                  className="p-4 rounded-xl bg-slate-50/70 border border-slate-200 space-y-2.5 hover:border-sky-300 hover:shadow-xs transition-all duration-300 hover:-translate-y-0.5"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="font-bold text-sm text-slate-900">{sp.subject}</div>
-                    <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border shrink-0 ${stageBadgeClass}`}>
-                      {sp.stage}
-                    </span>
-                  </div>
-
-                  <div className="text-xs text-slate-700">
-                    <span className="text-slate-500">Current Topic:</span>{' '}
-                    <strong>{sp.currentChapter || '—'}</strong>
-                  </div>
-
-                  <div>
-                    <div className="flex justify-between text-[11px] font-semibold text-slate-600 mb-1">
-                      <span>Syllabus Mastery</span>
-                      <span>{pct}%</span>
-                    </div>
-                    <div className="h-2.5 rounded-full bg-slate-200 overflow-hidden">
-                      <div
-                        className={`h-full rounded-full relative overflow-hidden ${
-                          pct >= 80 ? 'bg-emerald-500' : 'bg-sky-600'
-                        }`}
-                        style={{
-                          width: `${barsReady ? pct : 0}%`,
-                          transition: `width 0.9s cubic-bezier(0.22, 1, 0.36, 1) ${idx * 90}ms`,
-                        }}
-                      >
-                        <div className="sa-shimmer absolute inset-0 w-1/2 bg-gradient-to-r from-transparent via-white/35 to-transparent" />
-                      </div>
-                    </div>
-                  </div>
-
-                  {(sp.nextTargetDate || sp.note) && (
-                    <div className="pt-1 border-t border-slate-200/80 space-y-0.5 text-[11px] text-slate-600">
-                      {sp.nextTargetDate && (
-                        <div>
-                          Next Target / Test:{' '}
-                          <strong className="text-orange-700">{sp.nextTargetDate}</strong>
-                        </div>
-                      )}
-                      {sp.note && <div className="italic text-slate-500">{sp.note}</div>}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        )}
       </div>
     </div>
   );
