@@ -8,7 +8,7 @@ import {
   Clock,
   FileText,
   Fingerprint,
-  LayoutDashboard,
+  Home,
   LogOut,
   Megaphone,
   Menu,
@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { useAcademy } from '../context/AcademyContext';
 import { formatCurrency, getDaysDiffLabel, getFeeDueStatus, getSchoolLevelForGrade, getTodayDayName, getTodayISO } from '../utils';
+import { AcademicPlannerPanel } from './AcademicPlannerPanel';
 import { BoardBadge } from './BoardBadge';
 import { ReceiptModal } from './ReceiptModal';
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -36,7 +37,7 @@ function loadPortalTab() {
     return 'overview';
 }
 export function StudentPortal() {
-    const { session, getStudentsByPhone, batches, attendance, reports, fees, notices, biometricPhones, selectChild, togglePhoneBiometric, getEffectiveTimetableForStudent, logout, } = useAcademy();
+    const { session, getStudentsByPhone, batches, attendance, reports, fees, notices, academicPlanners, biometricPhones, selectChild, togglePhoneBiometric, getEffectiveTimetableForStudent, logout, } = useAcademy();
     const [tab, setTab] = useState(loadPortalTab);
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
     const [notifOpen, setNotifOpen] = useState(false);
@@ -171,9 +172,10 @@ export function StudentPortal() {
         return st === 'Overdue' || st === 'Due Soon';
     });
     const childNotices = notices.filter((n) => n.targetBatchId === 'ALL' || n.targetBatchId === activeChild.batchId);
+    const childPlanner = (academicPlanners || []).find((p) => p.studentId === activeChild.id) || null;
     const isBioEnabled = biometricPhones.includes(phone.replace(/\D/g, ''));
     const tabs = [
-        { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+        { id: 'overview', label: 'Home Page', icon: Home },
         { id: 'attendance', label: 'Biometric Attendance', icon: Fingerprint },
         { id: 'reports', label: 'Weekly Reports', icon: FileText },
         { id: 'timetable', label: 'Timetable', icon: Calendar },
@@ -318,6 +320,8 @@ export function StudentPortal() {
           </div>)}
 
         {tab === 'overview' && (<div className="space-y-6">
+            <AcademicPlannerPanel student={activeChild} planner={childPlanner} reports={childReports} attendance={childAttendance}/>
+
             <div className="grid md:grid-cols-2 gap-5">
               {/* Today's Timetable */}
               <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-3">

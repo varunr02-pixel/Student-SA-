@@ -5,6 +5,7 @@ import {
   Check,
   CheckCircle2,
   Clock,
+  Compass,
   Edit3,
   Eye,
   FileCheck2,
@@ -23,6 +24,7 @@ import {
 import { useAcademy } from '../../context/AcademyContext';
 import { BOARD_SUBJECT_PRESETS } from '../../data/seedData';
 import { ALL_GRADES, addMonthsISO, formatCurrency, getDaysDiffLabel, getFeeDueStatus, getTodayDayName, getTodayISO } from '../../utils';
+import { PLANNER_STAGES, SUBJECT_STAGE_OPTIONS, buildDefaultPlanner } from '../AcademicPlannerPanel';
 import { BoardBadge } from '../BoardBadge';
 import { ReceiptModal } from '../ReceiptModal';
 const WEEKS = [
@@ -32,7 +34,7 @@ const WEEKS = [
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const GRADES = ALL_GRADES;
 export function StudentWorkspace({ studentId, initialTab = 'payments', onBack }) {
-    const { students, batches, attendance, reports, fees, updateStudent, deleteStudent, toggleAttendanceCheck, upsertWeeklyReport, toggleReportPublish, createStudentFeePlan, confirmPayment, updateFeeInstallment, deleteFeeInstallment, addTimetableSlot, updateTimetableSlot, deleteTimetableSlot, enableCustomTimetableForStudent, resetStudentToBatchTimetable, getEffectiveTimetableForStudent, } = useAcademy();
+    const { students, batches, attendance, reports, fees, academicPlanners, updateStudent, deleteStudent, toggleAttendanceCheck, upsertWeeklyReport, toggleReportPublish, upsertAcademicPlanner, createStudentFeePlan, confirmPayment, updateFeeInstallment, deleteFeeInstallment, addTimetableSlot, updateTimetableSlot, deleteTimetableSlot, enableCustomTimetableForStudent, resetStudentToBatchTimetable, getEffectiveTimetableForStudent, } = useAcademy();
     const student = students.find((s) => s.id === studentId);
     const [tab, setTab] = useState(initialTab);
     // Payment modals state
@@ -70,6 +72,12 @@ export function StudentWorkspace({ studentId, initialTab = 'payments', onBack })
     const [profileForm, setProfileForm] = useState(student ? { ...student } : null);
     const [customSubject, setCustomSubject] = useState('');
     const [profileMsg, setProfileMsg] = useState('');
+    // Academic planner state
+    const existingPlanner = student
+        ? (academicPlanners || []).find((p) => p.studentId === student.id)
+        : undefined;
+    const [plannerForm, setPlannerForm] = useState(() => student ? buildDefaultPlanner(student, existingPlanner) : null);
+    const [plannerMsg, setPlannerMsg] = useState('');
     const activeWeek = WEEKS[weekIdx];
     const existingReport = student
         ? reports.find((r) => r.studentId === student.id && r.weekLabel === activeWeek.label)
@@ -78,7 +86,10 @@ export function StudentWorkspace({ studentId, initialTab = 'payments', onBack })
         if (!student)
             return;
         setProfileForm({ ...student });
-    }, [student]);
+        const match = (academicPlanners || []).find((p) => p.studentId === student.id);
+        setPlannerForm(buildDefaultPlanner(student, match));
+        setPlannerMsg('');
+    }, [student, academicPlanners]);
     useEffect(() => {
         if (!student)
             return;
@@ -216,6 +227,7 @@ export function StudentWorkspace({ studentId, initialTab = 'payments', onBack })
                 : undefined,
         },
         { id: 'reports', label: 'Weekly Reports', icon: FileText },
+        { id: 'planner', label: 'Academic Planner', icon: Compass },
         { id: 'biometric', label: 'Biometric Logs', icon: Fingerprint },
         { id: 'timetable', label: 'Timetable', icon: Calendar },
         { id: 'profile', label: 'Student Details', icon: User },
@@ -858,6 +870,149 @@ export function StudentWorkspace({ studentId, initialTab = 'payments', onBack })
             })}
           </div>
         </div>)}
+
+      {/* TAB 6: ACADEMIC PLANNER */}
+      {tab === 'planner' && plannerForm && (<form onSubmit={(e) => {
+                e.preventDefault();
+                upsertAcademicPlanner({ ...plannerForm, studentId: student.id });
+                setPlannerMsg(`Academic Planner saved & synced to ${student.fullName}'s Home Page.`);
+            }} className="space-y-5">
+          <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-5 shadow-xs">
+            <div>
+              <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
+                <Compass className="w-4 h-4 text-sky-600"/>
+                Student Stage &amp; Growth Planner — {student.fullName}
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Record initial stage at admission and current stage. Parents see this live on their <strong>Home Page</strong>.
+              </p>
+            </div>
+
+            <div className="grid md:grid-cols-2 gap-4">
+              {/* Initial Stage Card */}
+              <div className="p-4 rounded-2xl bg-orange-50/60 border border-orange-200 space-y-3">
+                <div className="text-xs font-bold uppercase tracking-wider text-orange-700">
+                  Initial Stage (At Admission)
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Starting Level</label>
+                    <select value={plannerForm.initialStageLabel} onChange={(e) => setPlannerForm({ ...plannerForm, initialStageLabel: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold outline-none">
+                      <option value="Needs Foundation">Needs Foundation</option>
+                      <option value="Developing">Developing</option>
+                      <option value="Average">Average</option>
+                      <option value="Good">Good</option>
+                      <option value="Advanced">Advanced</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Baseline Score (%)</label>
+                    <input type="text" inputMode="numeric" value={String(plannerForm.initialScore ?? 0)} onChange={(e) => {
+                const digits = e.target.value.replace(/\D/g, '');
+                const num = Math.min(100, Number(digits) || 0);
+                setPlannerForm({ ...plannerForm, initialScore: num });
+            }} className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-bold outline-none focus:border-sky-500"/>
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Initial Observation Note</label>
+                  <textarea rows={2} value={plannerForm.initialNote} onChange={(e) => setPlannerForm({ ...plannerForm, initialNote: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs outline-none focus:border-sky-500"/>
+                </div>
+              </div>
+
+              {/* Current Stage Card */}
+              <div className="p-4 rounded-2xl bg-sky-50/60 border border-sky-200 space-y-3">
+                <div className="text-xs font-bold uppercase tracking-wider text-sky-800">
+                  Current Stage &amp; Target Goal
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  {PLANNER_STAGES.map((st, idx) => {
+                const active = plannerForm.currentStage === st.id;
+                return (<button key={st.id} type="button" onClick={() => setPlannerForm({ ...plannerForm, currentStage: st.id })} className={`p-2 rounded-xl border text-left transition cursor-pointer ${active ? 'bg-sky-600 text-white border-sky-700' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'}`}>
+                        <div className={`text-[10px] font-bold uppercase ${active ? 'text-sky-100' : 'text-slate-400'}`}>
+                          Step {idx + 1}
+                        </div>
+                        <div className="text-xs font-bold">{st.title}</div>
+                      </button>);
+            })}
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Current Progress Note</label>
+                  <textarea rows={2} value={plannerForm.currentNote} onChange={(e) => setPlannerForm({ ...plannerForm, currentNote: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs outline-none focus:border-sky-500"/>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Target Goal</label>
+                  <input type="text" value={plannerForm.targetGoal} onChange={(e) => setPlannerForm({ ...plannerForm, targetGoal: e.target.value })} placeholder="e.g. Score 90%+ in Final Exam" className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs outline-none focus:border-sky-500"/>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Subject-Wise Planner Editor */}
+          <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4 shadow-xs">
+            <h4 className="font-bold text-slate-900 text-sm">Subject-Wise Chapter &amp; Syllabus Plan</h4>
+            <div className="grid md:grid-cols-2 gap-3.5">
+              {plannerForm.subjectPlans.map((sp, idx) => (<div key={sp.subject} className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-sm text-slate-900">{sp.subject}</span>
+                    <select value={sp.stage} onChange={(e) => setPlannerForm({
+                    ...plannerForm,
+                    subjectPlans: plannerForm.subjectPlans.map((x, i) => i === idx ? { ...x, stage: e.target.value } : x),
+                })} className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-xs font-semibold outline-none">
+                      {SUBJECT_STAGE_OPTIONS.map((opt) => (<option key={opt} value={opt}>{opt}</option>))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">Current Chapter / Topic</label>
+                    <input type="text" value={sp.currentChapter} onChange={(e) => setPlannerForm({
+                    ...plannerForm,
+                    subjectPlans: plannerForm.subjectPlans.map((x, i) => i === idx ? { ...x, currentChapter: e.target.value } : x),
+                })} className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs outline-none focus:border-sky-500"/>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                        Progress ({sp.progress}%)
+                      </label>
+                      <input type="range" min={0} max={100} step={5} value={sp.progress} onChange={(e) => setPlannerForm({
+                    ...plannerForm,
+                    subjectPlans: plannerForm.subjectPlans.map((x, i) => i === idx ? { ...x, progress: Number(e.target.value) } : x),
+                })} className="w-full accent-sky-600 cursor-pointer"/>
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-600 mb-1">Next Target / Test Date</label>
+                      <input type="date" value={sp.nextTargetDate || ''} onChange={(e) => setPlannerForm({
+                    ...plannerForm,
+                    subjectPlans: plannerForm.subjectPlans.map((x, i) => i === idx ? { ...x, nextTargetDate: e.target.value } : x),
+                })} className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs outline-none"/>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">Teacher Note</label>
+                    <input type="text" value={sp.note || ''} onChange={(e) => setPlannerForm({
+                    ...plannerForm,
+                    subjectPlans: plannerForm.subjectPlans.map((x, i) => i === idx ? { ...x, note: e.target.value } : x),
+                })} placeholder="Optional focus note..." className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs outline-none"/>
+                  </div>
+                </div>))}
+            </div>
+
+            {plannerMsg && (<div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4"/>
+                {plannerMsg}
+              </div>)}
+
+            <div className="flex justify-end">
+              <button type="submit" className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-sm font-semibold cursor-pointer">
+                <Save className="w-4 h-4"/>
+                Save Academic Planner
+              </button>
+            </div>
+          </div>
+        </form>)}
 
       {/* TAB 5: PROFILE & DETAILS */}
       {tab === 'profile' && profileForm && (<form onSubmit={handleSaveProfile} className="bg-white rounded-2xl border border-slate-200 p-6 space-y-4 text-sm shadow-xs">

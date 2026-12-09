@@ -42,6 +42,7 @@ function loadInitialState() {
     fees: INITIAL_FEES,
     auditLogs: INITIAL_AUDIT_LOGS,
     notices: INITIAL_NOTICES,
+    academicPlanners: [],
     biometricPhones: [],
   };
 }
@@ -68,6 +69,7 @@ export function AcademyProvider({ children }) {
           fees: data.fees,
           auditLogs: data.auditLogs,
           notices: data.notices,
+          academicPlanners: data.academicPlanners || [],
           biometricPhones: data.biometricPhones || [],
         });
       } catch {
@@ -236,6 +238,7 @@ export function AcademyProvider({ children }) {
       fees: prev.fees.filter((f) => f.studentId !== id),
       auditLogs: prev.auditLogs.filter((l) => l.studentId !== id),
       timetable: prev.timetable.filter((t) => t.studentId !== id),
+      academicPlanners: (prev.academicPlanners || []).filter((p) => p.studentId !== id),
     }));
     setSession((prev) =>
       prev && prev.selectedStudentId === id ? { ...prev, selectedStudentId: undefined } : prev
@@ -710,6 +713,25 @@ export function AcademyProvider({ children }) {
     syncWithServer(`/fees/${encodeURIComponent(installmentId)}`, { method: 'DELETE' });
   };
 
+  const upsertAcademicPlanner = (input) => {
+    const stamp = `${getTodayISO()} ${formatTimeNow()}`;
+    const nextEntry = { ...input, updatedAt: stamp };
+    setState((prev) => {
+      const planners = prev.academicPlanners || [];
+      const exists = planners.some((p) => p.studentId === input.studentId);
+      return {
+        ...prev,
+        academicPlanners: exists
+          ? planners.map((p) => (p.studentId === input.studentId ? nextEntry : p))
+          : [nextEntry, ...planners],
+      };
+    });
+    syncWithServer('/planner/upsert', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  };
+
   const resetDemoData = () => {
     localStorage.removeItem(STORAGE_KEY);
     setState(loadInitialState());
@@ -751,6 +773,7 @@ export function AcademyProvider({ children }) {
         deleteFeeInstallment,
         addNotice,
         deleteNotice,
+        upsertAcademicPlanner,
         resetDemoData,
         getStudentsByPhone,
       }}

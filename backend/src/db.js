@@ -28,6 +28,7 @@ export function createSeedState() {
     fees: structuredClone(INITIAL_FEES),
     auditLogs: structuredClone(INITIAL_AUDIT_LOGS),
     notices: structuredClone(INITIAL_NOTICES),
+    academicPlanners: [],
     biometricPhones: [],
   };
 }

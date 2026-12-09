@@ -163,6 +163,7 @@ export function createApp() {
           fees: prev.fees.filter((f) => f.studentId !== id),
           auditLogs: prev.auditLogs.filter((l) => l.studentId !== id),
           timetable: prev.timetable.filter((t) => t.studentId !== id),
+          academicPlanners: (prev.academicPlanners || []).filter((p) => p.studentId !== id),
         },
       }));
       res.json({ ok: true, state });
@@ -660,6 +661,29 @@ export function createApp() {
           auditLogs: prev.auditLogs.filter((l) => l.installmentId !== id),
         },
       }));
+      res.json({ ok: true, state });
+    })
+  );
+
+  // Academic Planner per student
+  app.post(
+    '/api/planner/upsert',
+    asyncRoute(async (req, res) => {
+      const input = req.body || {};
+      const stamp = `${getTodayISO()} ${formatTimeNow()}`;
+      const { state } = await mutateState((prev) => {
+        const planners = prev.academicPlanners || [];
+        const existing = planners.find((p) => p.studentId === input.studentId);
+        const nextEntry = { ...input, updatedAt: stamp };
+        return {
+          state: {
+            ...prev,
+            academicPlanners: existing
+              ? planners.map((p) => (p.studentId === input.studentId ? nextEntry : p))
+              : [nextEntry, ...planners],
+          },
+        };
+      });
       res.json({ ok: true, state });
     })
   );

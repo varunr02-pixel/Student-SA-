@@ -33,6 +33,7 @@ export const TODAY_ISO = '2026-12-04';
 export const INITIAL_STUDENTS = [];
 export const INITIAL_ATTENDANCE = [];
 export const INITIAL_WEEKLY_REPORTS = [];
+export const INITIAL_PLANNERS = [];
 export const INITIAL_TIMETABLE = [
     // CBSE Class 10
     { id: 'tt-1', batchId: 'batch-cbse-10', day: 'Mon', startTime: '07:00', endTime: '08:00', subject: 'Mathematics', faculty: 'Mr. Raghavendra', room: 'Hall A', status: 'Scheduled' },
