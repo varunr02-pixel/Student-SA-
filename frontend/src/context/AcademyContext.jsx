@@ -12,7 +12,7 @@ import {
 } from '../data/seedData';
 import { addMonthsISO, formatTimeNow, getTodayISO } from '../utils';
 
-const STORAGE_KEY = 'samskruthi_academy_frontend_v2';
+const STORAGE_KEY = 'samskruthi_academy_frontend_v3';
 const SESSION_KEY = 'samskruthi_academy_session_v1';
 
 function loadInitialSession() {
@@ -405,6 +405,11 @@ export function AcademyProvider({ children }) {
   const addTimetableSlot = (slot) => {
     setState((prev) => ({
       ...prev,
+      students: slot.studentId
+        ? prev.students.map((s) =>
+            s.id === slot.studentId ? { ...s, customTimetableEnabled: true } : s
+          )
+        : prev.students,
       timetable: [...prev.timetable, { ...slot, id: `tt-${Date.now()}` }],
     }));
     syncWithServer('/timetable', {

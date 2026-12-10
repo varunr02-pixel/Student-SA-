@@ -752,25 +752,20 @@ export function StudentWorkspace({ studentId, initialTab = 'payments', onBack })
               <p className="text-xs text-slate-500">
                 {isCustomTimetable
                 ? `Only ${student.fullName} sees this schedule in their Student Portal.`
-                : 'Need different timings because of school hours? Copy the batch schedule and customize it just for this student.'}
+                : `Add classes directly below for ${student.fullName}, or copy the batch timetable if one exists.`}
               </p>
             </div>
 
             <div className="flex flex-wrap gap-2">
-              {!isCustomTimetable ? (<>
-                  <button type="button" onClick={() => enableCustomTimetableForStudent(student.id, true)} className="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold cursor-pointer">
-                    Copy Batch &amp; Customize
-                  </button>
-                  <button type="button" onClick={() => enableCustomTimetableForStudent(student.id, false)} className="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer">
-                    Start Blank Custom
-                  </button>
-                </>) : (<button type="button" onClick={() => resetStudentToBatchTimetable(student.id)} className="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer">
+              {!isCustomTimetable ? (<button type="button" onClick={() => enableCustomTimetableForStudent(student.id, true)} className="px-3.5 py-2 rounded-xl border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs font-semibold cursor-pointer">
+                    Copy Batch Timetable
+                  </button>) : (<button type="button" onClick={() => resetStudentToBatchTimetable(student.id)} className="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer">
                   Reset to Batch Timetable
                 </button>)}
             </div>
           </div>
 
-          {isCustomTimetable && (<form onSubmit={(e) => {
+          <form onSubmit={(e) => {
                     e.preventDefault();
                     addTimetableSlot({
                         batchId: student.batchId,
@@ -816,7 +811,7 @@ export function StudentWorkspace({ studentId, initialTab = 'payments', onBack })
                 <Plus className="w-4 h-4"/>
                 Add Class
               </button>
-            </form>)}
+            </form>
 
           <div className="grid md:grid-cols-3 gap-4">
             {DAYS.map((d) => {

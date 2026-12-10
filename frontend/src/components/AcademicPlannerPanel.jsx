@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  Award,
   BarChart3,
   Brain,
   CheckCircle2,
@@ -38,9 +37,9 @@ export function buildDefaultPlanner(student, existingPlanner) {
       (sub) =>
         bySub.get(sub) || {
           subject: sub,
-          currentChapter: 'Unit 1 — Core Concepts',
-          stage: 'Learning',
-          progress: 25,
+          currentChapter: '',
+          stage: 'Not Started',
+          progress: 0,
           nextTargetDate: '',
           note: '',
         }
@@ -53,19 +52,19 @@ export function buildDefaultPlanner(student, existingPlanner) {
 
   return {
     studentId: student?.id || '',
-    initialStageLabel: 'Needs Foundation',
-    initialScore: 55,
-    initialNote: 'Baseline assessment recorded upon joining Samskruthi Academy.',
-    currentStage: 'Foundation Building',
-    currentNote: 'Actively covering core topics and building weekly test confidence.',
-    targetGoal: 'Build strong fundamentals & achieve 85%+ in upcoming exams',
+    initialStageLabel: 'Not Assessed Yet',
+    initialScore: 0,
+    initialNote: 'No initial baseline assessment entered yet.',
+    currentStage: 'Initial Assessment',
+    currentNote: 'Waiting for Admin update in Student Workspace → Academic Planner.',
+    targetGoal: '',
     subjectPlans: subjects.map((sub) => ({
       subject: sub,
-      currentChapter: 'Unit 1 — Core Concepts',
-      stage: 'Learning',
-      progress: 25,
+      currentChapter: '',
+      stage: 'Not Started',
+      progress: 0,
       nextTargetDate: '',
-      note: 'Foundation sessions in progress',
+      note: '',
     })),
     updatedAt: '',
   };
@@ -120,15 +119,18 @@ export function AcademicPlannerPanel({
     [reports]
   );
 
-  // If no published reports exist in DB yet for this student, default Demo Preview ON for team showcase
   const hasRealReports = publishedReports.length > 0;
-  const [demoPreview, setDemoPreview] = useState(!hasRealReports);
+  const hasRealPlanner = Boolean(planner);
+  const hasAnyRealProgress = hasRealReports || hasRealPlanner || attendance.length > 0;
+
+  // Strictly default to real database data (never show fake demo data automatically!)
+  const [demoPreview, setDemoPreview] = useState(false);
   const [barsReady, setBarsReady] = useState(false);
   const [activePointIdx, setActivePointIdx] = useState(null);
 
   useEffect(() => {
-    setDemoPreview(!hasRealReports);
-  }, [hasRealReports, student?.id]);
+    setDemoPreview(false);
+  }, [student?.id]);
 
   useEffect(() => {
     setBarsReady(false);
@@ -136,14 +138,12 @@ export function AcademicPlannerPanel({
     return () => clearTimeout(id);
   }, [student?.id, planner?.updatedAt, demoPreview]);
 
-  const initialScore = Number(resolved.initialScore) || 55;
+  const initialScore = Number(resolved.initialScore) || 0;
   const currentStageIdx = Math.max(
     0,
     PLANNER_STAGES.findIndex((s) => s.id === resolved.currentStage)
   );
-  // In demo preview when still on default stage & no reports, show Step 3 Practice & Growth for visual impact
-  const displayStageIdx =
-    demoPreview && !planner?.updatedAt && !hasRealReports ? 2 : currentStageIdx;
+  const displayStageIdx = demoPreview ? Math.max(2, currentStageIdx) : currentStageIdx;
   const currentStageInfo = PLANNER_STAGES[displayStageIdx];
 
   const avgSubjectProgress = resolved.subjectPlans.length
@@ -151,12 +151,15 @@ export function AcademicPlannerPanel({
         resolved.subjectPlans.reduce((s, sp) => s + (Number(sp.progress) || 0), 0) /
           resolved.subjectPlans.length
       )
-    : 25;
+    : 0;
 
-  // Compute Weekly Trend Points from real DB reports OR demo curve
+  // Weekly Trend Points: real DB reports (or Demo only if explicitly clicked)
   const weeklyTrend = useMemo(() => {
-    if (!demoPreview && hasRealReports) {
-      const pts = [{ label: 'Initial', pct: initialScore, sub: student.joiningDate }];
+    if (!demoPreview) {
+      const pts = [];
+      if (hasRealPlanner) {
+        pts.push({ label: 'Initial', pct: initialScore, sub: `Joined ${student.joiningDate}` });
+      }
       publishedReports.forEach((rep, idx) => {
         const avg = getReportAvgPct(rep);
         if (avg !== null) {
@@ -170,60 +173,57 @@ export function AcademicPlannerPanel({
       return pts;
     }
 
-    if (hasRealReports && !demoPreview) return [];
-
-    // Demo Preview (only when toggled on or no real reports exist yet)
-    if (hasRealReports) {
-      const pts = [{ label: 'Initial', pct: initialScore, sub: student.joiningDate }];
-      publishedReports.forEach((rep, idx) => {
-        const avg = getReportAvgPct(rep);
-        if (avg !== null) pts.push({ label: `Wk ${idx + 1}`, pct: avg, sub: rep.weekLabel });
-      });
-      return pts;
-    }
-
+    const demoStart = initialScore || 55;
     return [
-      { label: 'Initial', pct: initialScore, sub: 'Baseline Score' },
-      { label: 'Wk 1', pct: Math.min(96, initialScore + 9), sub: 'Week 1 Demo' },
-      { label: 'Wk 2', pct: Math.min(96, initialScore + 16), sub: 'Week 2 Demo' },
-      { label: 'Wk 3', pct: Math.min(96, initialScore + 23), sub: 'Week 3 Demo' },
-      { label: 'Now', pct: Math.min(98, initialScore + 29), sub: 'Current Stage Demo' },
+      { label: 'Initial', pct: demoStart, sub: 'Baseline Score (Demo)' },
+      { label: 'Wk 1', pct: Math.min(96, demoStart + 9), sub: 'Week 1 (Demo)' },
+      { label: 'Wk 2', pct: Math.min(96, demoStart + 16), sub: 'Week 2 (Demo)' },
+      { label: 'Wk 3', pct: Math.min(96, demoStart + 23), sub: 'Week 3 (Demo)' },
+      { label: 'Now', pct: Math.min(98, demoStart + 29), sub: 'Current Stage (Demo)' },
     ];
-  }, [demoPreview, hasRealReports, publishedReports, initialScore, student.joiningDate]);
+  }, [demoPreview, hasRealPlanner, publishedReports, initialScore, student.joiningDate]);
 
-  // Compute Subject Marks from latest published report OR demo preview
+  // Subject Performance from latest real Published Report (or Demo if toggled)
   const subjectChartData = useMemo(() => {
-    const latest = publishedReports[publishedReports.length - 1];
-    if (latest?.entries?.length) {
-      return latest.entries.map((e) => ({
-        subject: e.subject,
-        pct: e.maxMarks > 0 ? Math.round((e.marks / e.maxMarks) * 100) : 0,
-        marksLabel: `${e.marks}/${e.maxMarks}`,
-      }));
+    if (!demoPreview) {
+      const latest = publishedReports[publishedReports.length - 1];
+      if (latest?.entries?.length) {
+        return latest.entries.map((e) => ({
+          subject: e.subject,
+          pct: e.maxMarks > 0 ? Math.round((e.marks / e.maxMarks) * 100) : 0,
+          marksLabel: `${e.marks}/${e.maxMarks}`,
+        }));
+      }
+      return [];
     }
-    if (demoPreview) {
-      const subs = student?.subjects?.length
-        ? student.subjects
-        : ['Mathematics', 'Science', 'English', 'Social Studies'];
-      const demoOffsets = [88, 82, 86, 79, 91, 84];
-      return subs.map((sub, i) => ({
-        subject: sub,
-        pct: demoOffsets[i % demoOffsets.length],
-        marksLabel: `${Math.round(demoOffsets[i % demoOffsets.length] / 2)}/50`,
-      }));
-    }
-    return resolved.subjectPlans.map((sp) => ({
-      subject: sp.subject,
-      pct: Number(sp.progress) || 0,
-      marksLabel: `${Number(sp.progress) || 0}%`,
-    }));
-  }, [publishedReports, demoPreview, student?.subjects, resolved.subjectPlans]);
 
-  const latestTrendPct = weeklyTrend.length
-    ? weeklyTrend[weeklyTrend.length - 1].pct
-    : avgSubjectProgress;
-  const effectiveScore = demoPreview && !hasRealReports ? latestTrendPct : hasRealReports ? latestTrendPct : avgSubjectProgress;
-  const growthDiff = effectiveScore - initialScore;
+    const subs = student?.subjects?.length
+      ? student.subjects
+      : ['Mathematics', 'Science', 'English', 'Social Studies'];
+    const demoOffsets = [88, 82, 86, 79, 91, 84];
+    return subs.map((sub, i) => ({
+      subject: sub,
+      pct: demoOffsets[i % demoOffsets.length],
+      marksLabel: `${Math.round(demoOffsets[i % demoOffsets.length] / 2)}/50`,
+    }));
+  }, [publishedReports, demoPreview, student?.subjects]);
+
+  const latestReportAvg = hasRealReports
+    ? getReportAvgPct(publishedReports[publishedReports.length - 1])
+    : null;
+
+  const effectiveScore = demoPreview
+    ? weeklyTrend[weeklyTrend.length - 1]?.pct || 84
+    : latestReportAvg !== null
+    ? latestReportAvg
+    : hasRealPlanner
+    ? initialScore
+    : 0;
+
+  const growthDiff =
+    demoPreview || (hasRealReports && hasRealPlanner)
+      ? effectiveScore - (demoPreview ? initialScore || 55 : initialScore)
+      : null;
 
   const allEntries = publishedReports.flatMap((r) => r.entries || []);
   const hwRate = allEntries.length
@@ -235,9 +235,9 @@ export function AcademicPlannerPanel({
     : 0;
 
   const presentDays = attendance.filter((a) => a.status !== 'Absent').length;
-  const displayAttendance = presentDays > 0 ? presentDays : demoPreview ? 18 : 0;
+  const displayAttendance = demoPreview ? Math.max(presentDays, 18) : presentDays;
 
-  // Dynamic Batch Ranking computed from ALL DB students in same batch
+  // Batch Ranking computed strictly from DB students in same batch
   const batchLeaderboard = useMemo(() => {
     const peers = (allStudents.length ? allStudents : [student]).filter(
       (s) => s && s.active && s.batchId === student.batchId
@@ -253,16 +253,19 @@ export function AcademicPlannerPanel({
       ).length;
       const stageIdx = peerPlanner
         ? Math.max(0, PLANNER_STAGES.findIndex((st) => st.id === peerPlanner.currentStage))
-        : peer.id === student.id
-        ? displayStageIdx
         : 0;
       const basePerf =
         peerLatestAvg !== null
           ? peerLatestAvg
           : peer.id === student.id && demoPreview
           ? effectiveScore
-          : Number(peerPlanner?.initialScore) || 55;
-      const points = Math.round(basePerf * 10 + peerAttCount * 15 + (stageIdx + 1) * 50);
+          : peerPlanner
+          ? Number(peerPlanner.initialScore) || 0
+          : 0;
+      const hasData = peerLatestAvg !== null || Boolean(peerPlanner) || peerAttCount > 0 || (peer.id === student.id && demoPreview);
+      const points = hasData
+        ? Math.round(basePerf * 10 + (peer.id === student.id ? displayAttendance : peerAttCount) * 15 + stageIdx * 50)
+        : 0;
       return {
         id: peer.id,
         name: peer.fullName,
@@ -271,11 +274,9 @@ export function AcademicPlannerPanel({
         attendanceDays: peer.id === student.id ? displayAttendance : peerAttCount,
         points,
         isSelf: peer.id === student.id,
-        isDemo: false,
       };
     });
 
-    // When Demo Preview is active and batch has fewer than 3 students, preview cohort alongside real student
     if (demoPreview && scored.length < 3) {
       const selfEntry = scored.find((x) => x.isSelf);
       const selfPts = selfEntry?.points || 1100;
@@ -288,7 +289,6 @@ export function AcademicPlannerPanel({
           attendanceDays: 20,
           points: selfPts + 65,
           isSelf: false,
-          isDemo: true,
         },
         {
           id: 'demo-peer-2',
@@ -298,11 +298,11 @@ export function AcademicPlannerPanel({
           attendanceDays: 15,
           points: Math.max(500, selfPts - 85),
           isSelf: false,
-          isDemo: true,
         },
       ];
-      const merged = [...scored, ...demoPeers].sort((a, b) => b.points - a.points);
-      return merged.map((item, idx) => ({ ...item, rank: idx + 1 }));
+      return [...scored, ...demoPeers]
+        .sort((a, b) => b.points - a.points)
+        .map((item, idx) => ({ ...item, rank: idx + 1 }));
     }
 
     return scored
@@ -314,7 +314,6 @@ export function AcademicPlannerPanel({
     allAttendance,
     allPlanners,
     student,
-    displayStageIdx,
     demoPreview,
     effectiveScore,
     displayAttendance,
@@ -326,22 +325,34 @@ export function AcademicPlannerPanel({
     avgPct: effectiveScore,
   };
 
-  // Academic IQ Index (85 - 145 scale)
-  const rawIq = Math.round(
-    85 +
-      effectiveScore * 0.28 +
-      avgSubjectProgress * 0.12 +
-      Math.min(12, displayAttendance * 0.8) +
-      displayStageIdx * 7
-  );
-  const iqScore = Math.min(145, Math.max(85, rawIq));
-  const masteryPct = Math.min(100, Math.round(effectiveScore * 0.65 + (displayStageIdx + 1) * 8));
+  // Academic IQ Index (0 if no real metrics entered yet unless demoPreview)
+  const rawIq =
+    hasAnyRealProgress || demoPreview
+      ? Math.min(
+          145,
+          Math.max(
+            75,
+            Math.round(
+              75 +
+                effectiveScore * 0.32 +
+                avgSubjectProgress * 0.12 +
+                Math.min(12, displayAttendance * 0.8) +
+                displayStageIdx * 7
+            )
+          )
+        )
+      : 0;
 
-  const animatedIq = useAnimatedNumber(iqScore, 800);
-  const animatedMastery = useAnimatedNumber(masteryPct, 800);
-  const animatedInitial = useAnimatedNumber(initialScore, 650);
-  const animatedEffective = useAnimatedNumber(effectiveScore, 800);
-  const animatedPoints = useAnimatedNumber(selfRankRow.points, 800);
+  const masteryPct =
+    hasAnyRealProgress || demoPreview
+      ? Math.min(100, Math.round(effectiveScore * 0.7 + displayStageIdx * 8))
+      : 0;
+
+  const animatedIq = useAnimatedNumber(rawIq, 700);
+  const animatedMastery = useAnimatedNumber(masteryPct, 700);
+  const animatedInitial = useAnimatedNumber(initialScore, 600);
+  const animatedEffective = useAnimatedNumber(effectiveScore, 700);
+  const animatedPoints = useAnimatedNumber(selfRankRow.points, 700);
 
   // Circular Gauge SVG math
   const radius = 44;
@@ -381,19 +392,19 @@ export function AcademicPlannerPanel({
     {
       label: 'Fast Improver',
       icon: Rocket,
-      earned: growthDiff > 0,
+      earned: growthDiff !== null && growthDiff > 0,
       color: 'bg-orange-50 text-orange-700 border-orange-200',
     },
     {
       label: 'Homework Pro',
       icon: CheckCircle2,
-      earned: hwRate >= 75,
+      earned: hwRate >= 75 && (hasRealReports || demoPreview),
       color: 'bg-emerald-50 text-emerald-700 border-emerald-200',
     },
     {
       label: 'Top Batch Ranker',
       icon: Crown,
-      earned: selfRankRow.rank === 1,
+      earned: selfRankRow.rank === 1 && selfRankRow.points > 0,
       color: 'bg-amber-50 text-amber-700 border-amber-200',
     },
   ];
@@ -402,7 +413,7 @@ export function AcademicPlannerPanel({
 
   return (
     <div className="space-y-5">
-      {/* 1. Hero Banner: IQ Index + Live Rank + Data Source Switch */}
+      {/* 1. Hero Banner: Live DB IQ & Ranking */}
       <div className="sa-fade-up relative overflow-hidden rounded-2xl bg-gradient-to-br from-sky-700 via-sky-600 to-sky-800 text-white p-5 sm:p-6 shadow-md border border-sky-500/40">
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
           <div className="space-y-3 flex-1">
@@ -422,7 +433,7 @@ export function AcademicPlannerPanel({
                 }`}
               >
                 <Database className="w-3 h-3" />
-                {demoPreview ? 'Demo Showcase (Click for Live DB)' : 'Live Database Data'}
+                {demoPreview ? 'Demo Showcase (Switch to Real Data)' : 'Live Student Data'}
               </button>
             </div>
 
@@ -431,7 +442,9 @@ export function AcademicPlannerPanel({
                 {student.fullName}&apos;s Learning Hub &amp; Ranking
               </h2>
               <p className="text-xs sm:text-sm text-sky-100 mt-1 max-w-xl leading-relaxed">
-                Real-time academic growth, step-by-step climbing level, weekly chart analytics, and batch leaderboard{batch?.name ? ` for ${batch.name}` : ''}.
+                {hasAnyRealProgress || demoPreview
+                  ? `Academic progress, stage climbing tracker, weekly chart analytics, and batch leaderboard${batch?.name ? ` for ${batch.name}` : ''}.`
+                  : `No academic reports or planner updated yet for ${student.fullName}. Once Admin updates records, live scores & charts appear here.`}
               </p>
             </div>
 
@@ -442,7 +455,7 @@ export function AcademicPlannerPanel({
               </span>
               <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/15 text-xs font-semibold">
                 <Brain className="w-3.5 h-3.5 text-orange-300" />
-                IQ Index: <strong>{animatedIq}</strong>
+                IQ Index: <strong>{rawIq > 0 ? animatedIq : '—'}</strong>
               </span>
               <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/15 text-xs font-semibold">
                 <Flame className="w-3.5 h-3.5 text-orange-300" />
@@ -450,7 +463,7 @@ export function AcademicPlannerPanel({
               </span>
               <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/15 text-xs font-semibold">
                 <Zap className="w-3.5 h-3.5 text-emerald-300" />
-                Homework: <strong>{hwRate}%</strong>
+                Homework: <strong>{hasRealReports || demoPreview ? `${hwRate}%` : '—'}</strong>
               </span>
             </div>
           </div>
@@ -481,7 +494,9 @@ export function AcademicPlannerPanel({
                 />
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <span className="text-xl font-extrabold leading-none">{animatedIq}</span>
+                <span className="text-xl font-extrabold leading-none">
+                  {rawIq > 0 ? animatedIq : '—'}
+                </span>
                 <span className="text-[10px] uppercase tracking-wider text-sky-100 font-bold mt-0.5">
                   IQ Index
                 </span>
@@ -505,7 +520,7 @@ export function AcademicPlannerPanel({
               Student Stepping Progress (Initial Stage → Current Step → Mastery)
             </h3>
             <p className="text-xs text-slate-500">
-              Watch {student.fullName} step up each stage from admission to exam readiness.
+              Updates live as Admin advances {student.fullName}&apos;s stage in Academic Planner.
             </p>
           </div>
           <span className="text-xs font-bold text-sky-700 bg-sky-50 border border-sky-200 px-3 py-1 rounded-full">
@@ -513,7 +528,6 @@ export function AcademicPlannerPanel({
           </span>
         </div>
 
-        {/* Stepping Stairs Visualization */}
         <div className="bg-gradient-to-b from-sky-50/60 to-white border border-sky-100 rounded-2xl p-4 sm:p-6">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 items-end pt-10">
             {PLANNER_STAGES.map((stage, idx) => {
@@ -521,7 +535,6 @@ export function AcademicPlannerPanel({
               const isCurrent = idx === displayStageIdx;
               return (
                 <div key={stage.id} className="flex flex-col items-center">
-                  {/* Animated Student Character Standing on Active Step */}
                   {isCurrent && (
                     <div className="sa-step-bounce mb-2 flex flex-col items-center">
                       <span className="px-2.5 py-0.5 rounded-full bg-orange-500 text-white text-[10px] font-extrabold shadow-sm mb-1 whitespace-nowrap">
@@ -539,7 +552,6 @@ export function AcademicPlannerPanel({
                     </div>
                   )}
 
-                  {/* Rising Step Column */}
                   <div
                     className={`w-full ${stepHeights[idx]} rounded-t-2xl border-2 px-2.5 py-2 flex flex-col justify-between transition-all duration-700 relative overflow-hidden ${
                       isCurrent
@@ -572,7 +584,6 @@ export function AcademicPlannerPanel({
           <div className="h-2 rounded-full bg-slate-200 mt-0.5" />
         </div>
 
-        {/* Earned Milestones Strip */}
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mr-1">
             Earned Milestones:
@@ -594,9 +605,8 @@ export function AcademicPlannerPanel({
         </div>
       </div>
 
-      {/* 3. Real Interactive Analytics Charts (Weekly Trend Curve + Subject Marks Bar Chart) */}
+      {/* 3. Real Database Charts (Empty state until Admin enters student reports/planner) */}
       <div className="grid lg:grid-cols-2 gap-5">
-        {/* Chart 1: Weekly Growth Trend Line Chart */}
         <div className="sa-fade-up bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3" style={{ animationDelay: '130ms' }}>
           <div className="flex items-center justify-between gap-2">
             <div>
@@ -605,101 +615,111 @@ export function AcademicPlannerPanel({
                 Weekly Academic Growth Chart
               </h3>
               <p className="text-xs text-slate-500">
-                Score progression from Initial Baseline ({initialScore}%) to Now ({effectiveScore}%)
+                {weeklyTrend.length > 0
+                  ? `Score progression from Baseline (${initialScore}%) to Latest (${effectiveScore}%)`
+                  : `Shows growth curve once Admin adds Academic Planner or Weekly Reports`}
               </p>
             </div>
-            <span
-              className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${
-                growthDiff >= 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-orange-50 text-orange-700'
-              }`}
-            >
-              {growthDiff >= 0 ? `+${growthDiff}%` : `${growthDiff}%`}
-            </span>
+            {growthDiff !== null && (
+              <span
+                className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${
+                  growthDiff >= 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-orange-50 text-orange-700'
+                }`}
+              >
+                {growthDiff >= 0 ? `+${growthDiff}%` : `${growthDiff}%`}
+              </span>
+            )}
           </div>
 
-          <div className="bg-slate-50/70 border border-slate-200 rounded-xl p-3">
-            <svg viewBox={`0 0 ${chartW} ${chartH}`} className="w-full h-44 overflow-visible">
-              <defs>
-                <linearGradient id="saAreaGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#0284c7" stopOpacity="0.28" />
-                  <stop offset="100%" stopColor="#0284c7" stopOpacity="0.02" />
-                </linearGradient>
-              </defs>
+          {weeklyTrend.length === 0 ? (
+            <div className="bg-slate-50 border border-dashed border-slate-300 rounded-xl p-8 text-center text-xs text-slate-500">
+              No test scores or baseline recorded yet for <strong>{student.fullName}</strong>.
+            </div>
+          ) : (
+            <div className="bg-slate-50/70 border border-slate-200 rounded-xl p-3">
+              <svg viewBox={`0 0 ${chartW} ${chartH}`} className="w-full h-44 overflow-visible">
+                <defs>
+                  <linearGradient id="saAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#0284c7" stopOpacity="0.28" />
+                    <stop offset="100%" stopColor="#0284c7" stopOpacity="0.02" />
+                  </linearGradient>
+                </defs>
 
-              {[25, 50, 75, 100].map((tick) => {
-                const y = padY + (1 - tick / 100) * usableH;
-                return (
-                  <g key={tick}>
-                    <line
-                      x1={padX}
-                      y1={y}
-                      x2={chartW - padX}
-                      y2={y}
-                      stroke="#e2e8f0"
-                      strokeDasharray="3 3"
-                    />
-                    <text x={4} y={y + 3} fontSize="9" fill="#94a3b8" fontWeight="600">
-                      {tick}%
-                    </text>
-                  </g>
-                );
-              })}
+                {[25, 50, 75, 100].map((tick) => {
+                  const y = padY + (1 - tick / 100) * usableH;
+                  return (
+                    <g key={tick}>
+                      <line
+                        x1={padX}
+                        y1={y}
+                        x2={chartW - padX}
+                        y2={y}
+                        stroke="#e2e8f0"
+                        strokeDasharray="3 3"
+                      />
+                      <text x={4} y={y + 3} fontSize="9" fill="#94a3b8" fontWeight="600">
+                        {tick}%
+                      </text>
+                    </g>
+                  );
+                })}
 
-              {areaPathStr && <path d={areaPathStr} fill="url(#saAreaGrad)" />}
-              {polylineStr && (
-                <polyline
-                  fill="none"
-                  stroke="#0284c7"
-                  strokeWidth="3"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  points={polylineStr}
-                />
-              )}
+                {areaPathStr && <path d={areaPathStr} fill="url(#saAreaGrad)" />}
+                {polylineStr && (
+                  <polyline
+                    fill="none"
+                    stroke="#0284c7"
+                    strokeWidth="3"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    points={polylineStr}
+                  />
+                )}
 
-              {linePoints.map((pt, idx) => {
-                const isLast = idx === linePoints.length - 1;
-                const isHovered = activePointIdx === idx;
-                return (
-                  <g
-                    key={pt.label}
-                    className="cursor-pointer"
-                    onMouseEnter={() => setActivePointIdx(idx)}
-                    onMouseLeave={() => setActivePointIdx(null)}
-                  >
-                    <circle
-                      cx={pt.x}
-                      cy={pt.y}
-                      r={isLast || isHovered ? 6 : 4.5}
-                      fill={isLast ? '#f97316' : '#0284c7'}
-                      stroke="#ffffff"
-                      strokeWidth="2"
-                    />
-                    <text
-                      x={pt.x}
-                      y={pt.y - 10}
-                      textAnchor="middle"
-                      fontSize="10"
-                      fontWeight="700"
-                      fill={isLast ? '#ea580c' : '#0369a1'}
+                {linePoints.map((pt, idx) => {
+                  const isLast = idx === linePoints.length - 1;
+                  const isHovered = activePointIdx === idx;
+                  return (
+                    <g
+                      key={pt.label}
+                      className="cursor-pointer"
+                      onMouseEnter={() => setActivePointIdx(idx)}
+                      onMouseLeave={() => setActivePointIdx(null)}
                     >
-                      {pt.pct}%
-                    </text>
-                    <text
-                      x={pt.x}
-                      y={chartH - 4}
-                      textAnchor="middle"
-                      fontSize="10"
-                      fontWeight="600"
-                      fill="#64748b"
-                    >
-                      {pt.label}
-                    </text>
-                  </g>
-                );
-              })}
-            </svg>
-          </div>
+                      <circle
+                        cx={pt.x}
+                        cy={pt.y}
+                        r={isLast || isHovered ? 6 : 4.5}
+                        fill={isLast ? '#f97316' : '#0284c7'}
+                        stroke="#ffffff"
+                        strokeWidth="2"
+                      />
+                      <text
+                        x={pt.x}
+                        y={pt.y - 10}
+                        textAnchor="middle"
+                        fontSize="10"
+                        fontWeight="700"
+                        fill={isLast ? '#ea580c' : '#0369a1'}
+                      >
+                        {pt.pct}%
+                      </text>
+                      <text
+                        x={pt.x}
+                        y={chartH - 4}
+                        textAnchor="middle"
+                        fontSize="10"
+                        fontWeight="600"
+                        fill="#64748b"
+                      >
+                        {pt.label}
+                      </text>
+                    </g>
+                  );
+                })}
+              </svg>
+            </div>
+          )}
 
           {activePointIdx !== null && linePoints[activePointIdx] && (
             <div className="text-xs text-sky-800 bg-sky-50 border border-sky-200 rounded-lg px-3 py-1.5 font-medium">
@@ -708,7 +728,6 @@ export function AcademicPlannerPanel({
           )}
         </div>
 
-        {/* Chart 2: Subject Performance Animated Bar Chart */}
         <div className="sa-fade-up bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3" style={{ animationDelay: '180ms' }}>
           <div className="flex items-center justify-between gap-2">
             <div>
@@ -717,49 +736,53 @@ export function AcademicPlannerPanel({
                 Subject Performance Chart
               </h3>
               <p className="text-xs text-slate-500">
-                Fetched from latest Weekly Test scores ({hasRealReports ? 'Live DB' : demoPreview ? 'Demo Showcase' : 'Syllabus %'})
+                {subjectChartData.length > 0
+                  ? `Latest Weekly Report subject marks (${demoPreview ? 'Demo Showcase' : 'Live DB'})`
+                  : `Shows subject bars once Admin publishes a Weekly Report for ${student.fullName}`}
               </p>
             </div>
-            <span className="px-2.5 py-1 rounded-full bg-sky-50 text-sky-700 text-[11px] font-bold">
-              Target 80%+
-            </span>
           </div>
 
-          <div className="space-y-3 pt-1">
-            {subjectChartData.map((item, idx) => (
-              <div key={item.subject} className="space-y-1">
-                <div className="flex justify-between text-xs font-semibold">
-                  <span className="text-slate-800">{item.subject}</span>
-                  <span className="text-sky-700 font-mono">
-                    {item.marksLabel} ({item.pct}%)
-                  </span>
-                </div>
-                <div className="h-3 rounded-full bg-slate-100 overflow-hidden relative">
-                  <div
-                    className={`h-full rounded-full relative overflow-hidden ${
-                      item.pct >= 80
-                        ? 'bg-gradient-to-r from-emerald-500 to-emerald-400'
-                        : item.pct >= 60
-                        ? 'bg-gradient-to-r from-sky-600 to-sky-400'
-                        : 'bg-gradient-to-r from-orange-500 to-orange-400'
-                    }`}
-                    style={{
-                      width: `${barsReady ? Math.min(100, item.pct) : 0}%`,
-                      transition: `width 0.9s cubic-bezier(0.22, 1, 0.36, 1) ${idx * 90}ms`,
-                    }}
-                  >
-                    <div className="sa-shimmer absolute inset-0 w-1/2 bg-gradient-to-r from-transparent via-white/35 to-transparent" />
+          {subjectChartData.length === 0 ? (
+            <div className="bg-slate-50 border border-dashed border-slate-300 rounded-xl p-8 text-center text-xs text-slate-500">
+              No published Weekly Report yet for <strong>{student.fullName}</strong>.
+            </div>
+          ) : (
+            <div className="space-y-3 pt-1">
+              {subjectChartData.map((item, idx) => (
+                <div key={item.subject} className="space-y-1">
+                  <div className="flex justify-between text-xs font-semibold">
+                    <span className="text-slate-800">{item.subject}</span>
+                    <span className="text-sky-700 font-mono">
+                      {item.marksLabel} ({item.pct}%)
+                    </span>
+                  </div>
+                  <div className="h-3 rounded-full bg-slate-100 overflow-hidden relative">
+                    <div
+                      className={`h-full rounded-full relative overflow-hidden ${
+                        item.pct >= 80
+                          ? 'bg-gradient-to-r from-emerald-500 to-emerald-400'
+                          : item.pct >= 60
+                          ? 'bg-gradient-to-r from-sky-600 to-sky-400'
+                          : 'bg-gradient-to-r from-orange-500 to-orange-400'
+                      }`}
+                      style={{
+                        width: `${barsReady ? Math.min(100, item.pct) : 0}%`,
+                        transition: `width 0.9s cubic-bezier(0.22, 1, 0.36, 1) ${idx * 90}ms`,
+                      }}
+                    >
+                      <div className="sa-shimmer absolute inset-0 w-1/2 bg-gradient-to-r from-transparent via-white/35 to-transparent" />
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 
-      {/* 4. Live Batch Ranking Leaderboard + Then vs Now */}
+      {/* 4. Batch Ranking Leaderboard + Initial vs Current */}
       <div className="grid lg:grid-cols-5 gap-5">
-        {/* Batch Ranking Card */}
         <div className="sa-fade-up lg:col-span-3 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4" style={{ animationDelay: '220ms' }}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -768,7 +791,7 @@ export function AcademicPlannerPanel({
                 Batch Ranking Leaderboard
               </h3>
               <p className="text-xs text-slate-500">
-                Ranked from database test scores, biometric attendance &amp; stage level.
+                Computed from database test scores, biometric attendance &amp; stage level.
               </p>
             </div>
             <span className="px-3 py-1 rounded-full bg-orange-50 border border-orange-200 text-orange-700 text-xs font-bold">
@@ -823,7 +846,6 @@ export function AcademicPlannerPanel({
           </div>
         </div>
 
-        {/* Compact Then vs Now Summary */}
         <div className="sa-fade-up lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3" style={{ animationDelay: '260ms' }}>
           <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
             <TrendingUp className="w-4 h-4 text-emerald-600" />
@@ -836,13 +858,13 @@ export function AcademicPlannerPanel({
                 <Flag className="w-3.5 h-3.5" />
                 Initial ({student.joiningDate})
               </span>
-              <span>{animatedInitial}%</span>
+              <span>{hasRealPlanner || demoPreview ? `${animatedInitial}%` : '—'}</span>
             </div>
             <div className="h-2 rounded-full bg-orange-100 overflow-hidden">
               <div
                 className="h-full rounded-full bg-orange-500"
                 style={{
-                  width: `${barsReady ? initialScore : 0}%`,
+                  width: `${barsReady && (hasRealPlanner || demoPreview) ? initialScore : 0}%`,
                   transition: 'width 0.85s cubic-bezier(0.22, 1, 0.36, 1)',
                 }}
               />
@@ -856,13 +878,13 @@ export function AcademicPlannerPanel({
                 <TrendingUp className="w-3.5 h-3.5" />
                 Current ({currentStageInfo.title})
               </span>
-              <span>{animatedEffective}%</span>
+              <span>{hasRealReports || hasRealPlanner || demoPreview ? `${animatedEffective}%` : '—'}</span>
             </div>
             <div className="h-2 rounded-full bg-emerald-100 overflow-hidden">
               <div
                 className="h-full rounded-full bg-emerald-600"
                 style={{
-                  width: `${barsReady ? effectiveScore : 0}%`,
+                  width: `${barsReady && (hasRealReports || hasRealPlanner || demoPreview) ? effectiveScore : 0}%`,
                   transition: 'width 1s cubic-bezier(0.22, 1, 0.36, 1)',
                 }}
               />

@@ -480,7 +480,14 @@ export function StudentPortal() {
                 {isCustomTimetable ? 'Custom Personal Timetable' : batch?.name || activeChild.grade}
               </span>
             </div>
-            <div className="grid md:grid-cols-3 gap-4">
+            {childTimetable.length === 0 ? (<div className="bg-white p-8 rounded-2xl border border-slate-200 text-center space-y-1.5 shadow-xs">
+                <p className="text-sm font-semibold text-slate-800">
+                  No timetable scheduled yet for {activeChild.fullName}.
+                </p>
+                <p className="text-xs text-slate-500">
+                  Once Admin adds a class schedule for {activeChild.fullName}, it will appear here automatically.
+                </p>
+              </div>) : (<div className="grid md:grid-cols-3 gap-4">
               {DAYS.map((d) => {
                 const slots = childTimetable
                     .filter((t) => t.day === d)
@@ -508,7 +515,7 @@ export function StudentPortal() {
                     </div>
                   </div>);
             })}
-            </div>
+            </div>)}
           </div>)}
 
         {tab === 'fees' && (<div className="space-y-4">

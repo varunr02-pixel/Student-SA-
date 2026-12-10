@@ -348,7 +348,15 @@ export function createApp() {
     asyncRoute(async (req, res) => {
       const slot = req.body || {};
       const { state } = await mutateState((prev) => ({
-        state: { ...prev, timetable: [...prev.timetable, { ...slot, id: `tt-${Date.now()}` }] },
+        state: {
+          ...prev,
+          students: slot.studentId
+            ? prev.students.map((s) =>
+                s.id === slot.studentId ? { ...s, customTimetableEnabled: true } : s
+              )
+            : prev.students,
+          timetable: [...prev.timetable, { ...slot, id: `tt-${Date.now()}` }],
+        },
       }));
       res.status(201).json({ ok: true, state });
     })
