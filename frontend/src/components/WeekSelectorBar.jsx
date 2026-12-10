@@ -1,7 +1,6 @@
 import { Calendar, ChevronLeft, ChevronRight } from 'lucide-react';
 import {
   getMondayOfWeek,
-  getTodayISO,
   getWeekRangeFromDate,
   getWeekRelationTag,
   shiftWeekISO,
@@ -10,8 +9,6 @@ import {
 export function WeekSelectorBar({ mondayISO, onChangeMonday }) {
   const week = getWeekRangeFromDate(mondayISO);
   const tag = getWeekRelationTag(week.start);
-  const thisMon = getMondayOfWeek(getTodayISO());
-  const lastMon = shiftWeekISO(thisMon, -1);
 
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -60,32 +57,6 @@ export function WeekSelectorBar({ mondayISO, onChangeMonday }) {
           </span>
         )}
       </span>
-
-      {/* Quick Last Week / This Week Buttons */}
-      <div className="flex items-center gap-1.5">
-        <button
-          type="button"
-          onClick={() => onChangeMonday(lastMon)}
-          className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border cursor-pointer ${
-            week.start === lastMon
-              ? 'bg-sky-600 text-white border-sky-600'
-              : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
-          }`}
-        >
-          Last Week
-        </button>
-        <button
-          type="button"
-          onClick={() => onChangeMonday(thisMon)}
-          className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border cursor-pointer ${
-            week.start === thisMon
-              ? 'bg-sky-600 text-white border-sky-600'
-              : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
-          }`}
-        >
-          This Week
-        </button>
-      </div>
     </div>
   );
 }
