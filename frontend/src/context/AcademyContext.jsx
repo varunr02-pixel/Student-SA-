@@ -52,6 +52,11 @@ const AcademyContext = createContext(null);
 export function AcademyProvider({ children }) {
   const [state, setState] = useState(loadInitialState);
   const [session, setSession] = useState(loadInitialSession);
+  const [syncStatus, setSyncStatus] = useState({
+    connected: false,
+    storage: 'checking',
+    persistentDb: false,
+  });
 
   // Sync from shared backend API on startup and window focus
   useEffect(() => {
@@ -60,6 +65,11 @@ export function AcademyProvider({ children }) {
       try {
         const data = await apiRequest('/bootstrap');
         if (!active || !data?.students) return;
+        setSyncStatus({
+          connected: true,
+          storage: data.meta?.storage || 'local-file',
+          persistentDb: Boolean(data.meta?.persistentDb),
+        });
         setState({
           batches: data.batches,
           students: data.students,
@@ -73,7 +83,13 @@ export function AcademyProvider({ children }) {
           biometricPhones: data.biometricPhones || [],
         });
       } catch {
-        // Offline / static fallback continues using localStorage seamlessly
+        if (active) {
+          setSyncStatus({
+            connected: false,
+            storage: 'offline-cache',
+            persistentDb: false,
+          });
+        }
       }
     };
 
@@ -749,6 +765,7 @@ export function AcademyProvider({ children }) {
       value={{
         ...state,
         session,
+        syncStatus,
         loginAsAdmin,
         loginAsParent,
         selectChild,

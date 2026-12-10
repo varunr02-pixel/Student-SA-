@@ -21,7 +21,7 @@ function loadAdminUI() {
     return { tab: 'overview', selectedStudentId: null, workspaceInitialTab: 'payments' };
 }
 export function AdminPanel() {
-    const { students, attendance, reports, fees, notices, logout } = useAcademy();
+    const { students, attendance, reports, fees, notices, syncStatus, logout } = useAcademy();
     const initialUI = loadAdminUI();
     const [tab, setTab] = useState(initialUI.tab);
     const [selectedStudentId, setSelectedStudentId] = useState(initialUI.selectedStudentId);
@@ -119,7 +119,21 @@ export function AdminPanel() {
       {/* Main Content */}
       <main className="flex-1 p-4 sm:p-5 md:p-8 max-w-6xl w-full mx-auto min-w-0">
         {tab === 'overview' && (<div className="space-y-6">
-            <h1 className="text-2xl font-bold text-slate-900">Admin Overview — Samskruthi Academy</h1>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h1 className="text-2xl font-bold text-slate-900">Admin Overview — Samskruthi Academy</h1>
+              {syncStatus && (<span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border ${syncStatus.persistentDb
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : syncStatus.connected
+                        ? 'bg-sky-50 text-sky-700 border-sky-200'
+                        : 'bg-orange-50 text-orange-700 border-orange-200'}`}>
+                  <span className={`w-2 h-2 rounded-full ${syncStatus.persistentDb ? 'bg-emerald-500' : syncStatus.connected ? 'bg-sky-500' : 'bg-orange-500'}`}/>
+                  {syncStatus.persistentDb
+                    ? 'Backend + MySQL Connected'
+                    : syncStatus.connected
+                        ? `Backend API Connected (${syncStatus.storage})`
+                        : 'Offline Browser Cache'}
+                </span>)}
+            </div>
 
             <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">

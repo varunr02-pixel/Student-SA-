@@ -5,6 +5,7 @@ import {
   mutateState,
   readState,
   resetStateToSeed,
+  testDatabaseConnection,
 } from './db.js';
 import { addMonthsISO, formatTimeNow, getTodayISO } from './utils.js';
 
@@ -16,24 +17,30 @@ export function createApp() {
   const asyncRoute = (fn) => (req, res, next) =>
     Promise.resolve(fn(req, res, next)).catch(next);
 
-  app.get('/api/health', (_req, res) => {
-    res.json({
-      ok: true,
-      service: 'samskruthi-academy-backend',
-      storage: getStorageMode(),
-      persistentDb: Boolean(process.env.DATABASE_URL || process.env.POSTGRES_URL),
-    });
-  });
+  app.get(
+    '/api/health',
+    asyncRoute(async (_req, res) => {
+      const dbStatus = await testDatabaseConnection();
+      res.json({
+        ok: true,
+        service: 'samskruthi-academy-backend',
+        storage: dbStatus.mode,
+        persistentDb: dbStatus.persistentDb,
+        message: dbStatus.message,
+      });
+    })
+  );
 
   app.get(
     '/api/bootstrap',
     asyncRoute(async (_req, res) => {
       const state = await readState();
+      const storage = getStorageMode();
       res.json({
         ...state,
         meta: {
-          storage: getStorageMode(),
-          persistentDb: Boolean(process.env.DATABASE_URL || process.env.POSTGRES_URL),
+          storage,
+          persistentDb: storage === 'mysql',
         },
       });
     })
