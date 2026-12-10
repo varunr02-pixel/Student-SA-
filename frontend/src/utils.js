@@ -109,3 +109,64 @@ export function numberToIndianWords(num) {
         parts.push(threeDigits(rest));
     return `Rupees ${parts.join(' ')} Only`;
 }
+
+function parseLocalISO(isoDate) {
+    const [y, m, d] = String(isoDate || '').split('-').map(Number);
+    if (!y || !m || !d)
+        return new Date();
+    return new Date(y, m - 1, d);
+}
+
+function formatLocalISO(dt) {
+    const y = dt.getFullYear();
+    const m = String(dt.getMonth() + 1).padStart(2, '0');
+    const d = String(dt.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+}
+
+export function getMondayOfWeek(isoDate = getTodayISO()) {
+    const dt = parseLocalISO(isoDate);
+    const day = dt.getDay(); // 0=Sun, 1=Mon..6=Sat
+    const diff = day === 0 ? -6 : 1 - day;
+    dt.setDate(dt.getDate() + diff);
+    return formatLocalISO(dt);
+}
+
+export function getSaturdayOfWeek(mondayISO) {
+    const dt = parseLocalISO(mondayISO);
+    dt.setDate(dt.getDate() + 5);
+    return formatLocalISO(dt);
+}
+
+export function shiftWeekISO(mondayISO, deltaWeeks) {
+    const dt = parseLocalISO(getMondayOfWeek(mondayISO));
+    dt.setDate(dt.getDate() + deltaWeeks * 7);
+    return formatLocalISO(dt);
+}
+
+export function getWeekRangeFromDate(isoDate = getTodayISO()) {
+    const start = getMondayOfWeek(isoDate);
+    const end = getSaturdayOfWeek(start);
+    const sDt = parseLocalISO(start);
+    const eDt = parseLocalISO(end);
+    const sFmt = sDt.toLocaleDateString('en-US', { month: 'short', day: '2-digit' });
+    const eFmt = eDt.toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' });
+    return {
+        start,
+        end,
+        label: `Mon, ${sFmt} – Sat, ${eFmt}`,
+    };
+}
+
+export function getWeekRelationTag(mondayISO) {
+    const thisMon = getMondayOfWeek(getTodayISO());
+    const lastMon = shiftWeekISO(thisMon, -1);
+    const nextMon = shiftWeekISO(thisMon, 1);
+    if (mondayISO === thisMon)
+        return 'This Week';
+    if (mondayISO === lastMon)
+        return 'Last Week';
+    if (mondayISO === nextMon)
+        return 'Next Week';
+    return null;
+}

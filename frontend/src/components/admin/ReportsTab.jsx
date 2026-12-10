@@ -1,23 +1,21 @@
 import { useEffect, useState } from 'react';
 import { CheckCircle2, Eye, FileText, Save, Send } from 'lucide-react';
 import { useAcademy } from '../../context/AcademyContext';
+import { getMondayOfWeek, getTodayISO, getWeekRangeFromDate } from '../../utils';
 import { BoardBadge } from '../BoardBadge';
-const WEEKS = [
-    { label: 'Week 49 (Dec 01 – Dec 07, 2026)', start: '2026-12-01', end: '2026-12-07' },
-    { label: 'Week 48 (Nov 24 – Nov 30, 2026)', start: '2026-11-24', end: '2026-11-30' },
-];
+import { WeekSelectorBar } from '../WeekSelectorBar';
 export function ReportsTab() {
     const { students, batches, reports, upsertWeeklyReport, toggleReportPublish, bulkPublishReportsForBatch } = useAcademy();
     const [selectedBatchId, setSelectedBatchId] = useState(batches[0]?.id || '');
-    const [weekIdx, setWeekIdx] = useState(0);
+    const [selectedMonday, setSelectedMonday] = useState(() => getMondayOfWeek(getTodayISO()));
     const batchStudents = students.filter((s) => s.batchId === selectedBatchId);
     const [selectedStudentId, setSelectedStudentId] = useState(batchStudents[0]?.id || students[0]?.id || '');
     const [entries, setEntries] = useState([]);
     const [savedMsg, setSavedMsg] = useState('');
-    const activeWeek = WEEKS[weekIdx];
+    const activeWeek = getWeekRangeFromDate(selectedMonday);
     const student = students.find((s) => s.id === selectedStudentId) || batchStudents[0];
     const existingReport = student
-        ? reports.find((r) => r.studentId === student.id && r.weekLabel === activeWeek.label)
+        ? reports.find((r) => r.studentId === student.id && (r.weekStart === activeWeek.start || r.weekLabel === activeWeek.label))
         : undefined;
     useEffect(() => {
         if (batchStudents.length > 0 && !batchStudents.some((s) => s.id === selectedStudentId)) {
@@ -80,30 +78,28 @@ export function ReportsTab() {
       </div>
 
       {/* Controls */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-200 grid sm:grid-cols-3 gap-3">
-        <div>
-          <label className="block text-xs font-semibold text-slate-600 mb-1">1. Select Batch</label>
-          <select value={selectedBatchId} onChange={(e) => setSelectedBatchId(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-medium outline-none">
-            {batches.map((b) => (<option key={b.id} value={b.id}>
-                {b.name}
-              </option>))}
-          </select>
+      <div className="bg-white p-4 rounded-2xl border border-slate-200 space-y-3">
+        <div className="grid sm:grid-cols-2 gap-3">
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 mb-1">1. Select Batch</label>
+            <select value={selectedBatchId} onChange={(e) => setSelectedBatchId(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-medium outline-none">
+              {batches.map((b) => (<option key={b.id} value={b.id}>
+                  {b.name}
+                </option>))}
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 mb-1">2. Select Student</label>
+            <select value={student?.id || ''} onChange={(e) => setSelectedStudentId(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-medium outline-none">
+              {batchStudents.map((s) => (<option key={s.id} value={s.id}>
+                  {s.fullName} ({s.admissionNo})
+                </option>))}
+            </select>
+          </div>
         </div>
         <div>
-          <label className="block text-xs font-semibold text-slate-600 mb-1">2. Select Week</label>
-          <select value={weekIdx} onChange={(e) => setWeekIdx(Number(e.target.value))} className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-medium outline-none">
-            {WEEKS.map((w, idx) => (<option key={w.label} value={idx}>
-                {w.label}
-              </option>))}
-          </select>
-        </div>
-        <div>
-          <label className="block text-xs font-semibold text-slate-600 mb-1">3. Select Student</label>
-          <select value={student?.id || ''} onChange={(e) => setSelectedStudentId(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-medium outline-none">
-            {batchStudents.map((s) => (<option key={s.id} value={s.id}>
-                {s.fullName} ({s.admissionNo})
-              </option>))}
-          </select>
+          <label className="block text-xs font-semibold text-slate-600 mb-1.5">3. Select Week (Monday to Saturday)</label>
+          <WeekSelectorBar mondayISO={selectedMonday} onChangeMonday={setSelectedMonday}/>
         </div>
       </div>
 

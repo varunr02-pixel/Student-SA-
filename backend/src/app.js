@@ -280,7 +280,9 @@ export function createApp() {
           };
         }
         const existing = prev.reports.find(
-          (r) => r.studentId === input.studentId && r.weekLabel === input.weekLabel
+          (r) =>
+            r.studentId === input.studentId &&
+            ((input.weekStart && r.weekStart === input.weekStart) || r.weekLabel === input.weekLabel)
         );
         if (existing) {
           return {

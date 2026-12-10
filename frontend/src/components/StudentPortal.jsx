@@ -5,6 +5,8 @@ import {
   Bell,
   Calendar,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   FileText,
   Fingerprint,
@@ -18,7 +20,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAcademy } from '../context/AcademyContext';
-import { formatCurrency, getDaysDiffLabel, getFeeDueStatus, getSchoolLevelForGrade, getTodayDayName, getTodayISO } from '../utils';
+import { formatCurrency, getDaysDiffLabel, getFeeDueStatus, getSchoolLevelForGrade, getTodayDayName, getTodayISO, getWeekRelationTag } from '../utils';
 import { AcademicPlannerPanel } from './AcademicPlannerPanel';
 import { BoardBadge } from './BoardBadge';
 import { ReceiptModal } from './ReceiptModal';
@@ -43,6 +45,7 @@ export function StudentPortal() {
     const [notifOpen, setNotifOpen] = useState(false);
     const [profileOpen, setProfileOpen] = useState(false);
     const [receiptFee, setReceiptFee] = useState(null);
+    const [selectedReportIdx, setSelectedReportIdx] = useState(0);
     useEffect(() => {
         try {
             sessionStorage.setItem(PORTAL_TAB_KEY, tab);
@@ -150,7 +153,11 @@ export function StudentPortal() {
     const batch = batches.find((b) => b.id === activeChild.batchId);
     const childAttendance = attendance.filter((a) => a.studentId === activeChild.id);
     const todayAtt = childAttendance.find((a) => a.date === getTodayISO());
-    const childReports = reports.filter((r) => r.studentId === activeChild.id && r.status === 'Published');
+    const childReports = [...reports]
+        .filter((r) => r.studentId === activeChild.id && r.status === 'Published')
+        .sort((a, b) => (b.weekStart || '').localeCompare(a.weekStart || ''));
+    const safeReportIdx = Math.min(selectedReportIdx, Math.max(0, childReports.length - 1));
+    const displayedReports = childReports.length > 0 ? [childReports[safeReportIdx]] : [];
     const { isCustom: isCustomTimetable, slots: childTimetable } = getEffectiveTimetableForStudent(activeChild.id);
     const todayDay = getTodayDayName();
     const todayClasses = childTimetable
@@ -424,7 +431,35 @@ export function StudentPortal() {
         {tab === 'reports' && (<div className="space-y-5">
             {childReports.length === 0 ? (<div className="bg-white p-8 rounded-2xl border border-slate-200 text-center text-sm text-slate-500">
                 No published weekly reports yet for {activeChild.fullName}.
-              </div>) : (childReports.map((rep) => {
+              </div>) : (<>
+                <div className="bg-white p-4 rounded-2xl border border-slate-200 flex flex-wrap items-center justify-between gap-3 shadow-xs">
+                  <div className="text-xs font-semibold text-slate-700">
+                    Showing {safeReportIdx === 0 ? 'Latest Week' : 'Past Week'} ({safeReportIdx + 1} of {childReports.length})
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button type="button" disabled={safeReportIdx >= childReports.length - 1} onClick={() => setSelectedReportIdx(Math.min(childReports.length - 1, safeReportIdx + 1))} className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border text-xs font-semibold transition ${safeReportIdx >= childReports.length - 1 ? 'border-slate-200 text-slate-300 cursor-not-allowed' : 'border-slate-300 bg-white hover:bg-sky-50 text-slate-700 cursor-pointer'}`} title="Older / Last Week">
+                      <ChevronLeft className="w-4 h-4"/>
+                      Older Week
+                    </button>
+
+                    <select value={safeReportIdx} onChange={(e) => setSelectedReportIdx(Number(e.target.value))} aria-label="Select Published Week" className="px-3 py-1.5 rounded-xl border border-sky-300 bg-sky-50/50 text-xs font-semibold text-slate-900 outline-none cursor-pointer">
+                      {childReports.map((r, idx) => {
+                        const rel = r.weekStart ? getWeekRelationTag(r.weekStart) : null;
+                        const prefix = idx === 0 ? 'Latest · ' : rel ? `${rel} · ` : '';
+                        return (<option key={r.id} value={idx}>
+                            {prefix}{r.weekLabel}
+                          </option>);
+                    })}
+                    </select>
+
+                    <button type="button" disabled={safeReportIdx <= 0} onClick={() => setSelectedReportIdx(Math.max(0, safeReportIdx - 1))} className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border text-xs font-semibold transition ${safeReportIdx <= 0 ? 'border-slate-200 text-slate-300 cursor-not-allowed' : 'border-slate-300 bg-white hover:bg-sky-50 text-slate-700 cursor-pointer'}`} title="Newer Week">
+                      Newer Week
+                      <ChevronRight className="w-4 h-4"/>
+                    </button>
+                  </div>
+                </div>
+
+                {displayedReports.map((rep) => {
                 const totalMarks = rep.entries.reduce((s, e) => s + e.marks, 0);
                 const totalMax = rep.entries.reduce((s, e) => s + e.maxMarks, 0);
                 const pct = totalMax > 0 ? Math.round((totalMarks / totalMax) * 100) : 0;
@@ -466,7 +501,8 @@ export function StudentPortal() {
                         <p className="text-sm text-slate-800">{rep.overallFeedback}</p>
                       </div>)}
                   </div>);
-            }))}
+            })}
+              </>)}
           </div>)}
 
         {tab === 'timetable' && (<div className="space-y-4">

@@ -23,14 +23,11 @@ import {
 } from 'lucide-react';
 import { useAcademy } from '../../context/AcademyContext';
 import { BOARD_SUBJECT_PRESETS } from '../../data/seedData';
-import { ALL_GRADES, addMonthsISO, formatCurrency, getDaysDiffLabel, getFeeDueStatus, getTodayDayName, getTodayISO } from '../../utils';
+import { ALL_GRADES, addMonthsISO, formatCurrency, getDaysDiffLabel, getFeeDueStatus, getMondayOfWeek, getTodayDayName, getTodayISO, getWeekRangeFromDate } from '../../utils';
 import { PLANNER_STAGES, SUBJECT_STAGE_OPTIONS, buildDefaultPlanner } from '../AcademicPlannerPanel';
 import { BoardBadge } from '../BoardBadge';
 import { ReceiptModal } from '../ReceiptModal';
-const WEEKS = [
-    { label: 'Week 49 (Dec 01 – Dec 07, 2026)', start: '2026-12-01', end: '2026-12-07' },
-    { label: 'Week 48 (Nov 24 – Nov 30, 2026)', start: '2026-11-24', end: '2026-11-30' },
-];
+import { WeekSelectorBar } from '../WeekSelectorBar';
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const GRADES = ALL_GRADES;
 export function StudentWorkspace({ studentId, initialTab = 'payments', onBack }) {
@@ -55,8 +52,8 @@ export function StudentWorkspace({ studentId, initialTab = 'payments', onBack })
     const [editFeeTarget, setEditFeeTarget] = useState(null);
     const [editFeeAmount, setEditFeeAmount] = useState('');
     const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
-    // Weekly report state
-    const [weekIdx, setWeekIdx] = useState(0);
+    // Weekly report state (strictly Monday–Saturday weeks)
+    const [selectedMonday, setSelectedMonday] = useState(() => getMondayOfWeek(getTodayISO()));
     const [entries, setEntries] = useState([]);
     const [overallFeedback, setOverallFeedback] = useState('');
     const [reportMsg, setReportMsg] = useState('');
@@ -78,9 +75,9 @@ export function StudentWorkspace({ studentId, initialTab = 'payments', onBack })
         : undefined;
     const [plannerForm, setPlannerForm] = useState(() => student ? buildDefaultPlanner(student, existingPlanner) : null);
     const [plannerMsg, setPlannerMsg] = useState('');
-    const activeWeek = WEEKS[weekIdx];
+    const activeWeek = getWeekRangeFromDate(selectedMonday);
     const existingReport = student
-        ? reports.find((r) => r.studentId === student.id && r.weekLabel === activeWeek.label)
+        ? reports.find((r) => r.studentId === student.id && (r.weekStart === activeWeek.start || r.weekLabel === activeWeek.label))
         : undefined;
     useEffect(() => {
         if (!student)
@@ -523,14 +520,10 @@ export function StudentWorkspace({ studentId, initialTab = 'payments', onBack })
 
       {/* TAB 2: WEEKLY SUBJECT REPORTS */}
       {tab === 'reports' && (<div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
-          <div className="px-5 py-4 border-b border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <label className="text-xs font-semibold text-slate-600">Select Week:</label>
-              <select value={weekIdx} onChange={(e) => setWeekIdx(Number(e.target.value))} className="px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold outline-none">
-                {WEEKS.map((w, idx) => (<option key={w.label} value={idx}>
-                    {w.label}
-                  </option>))}
-              </select>
+          <div className="px-4 sm:px-5 py-4 border-b border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-1">
+              <div className="text-xs font-semibold text-slate-600">Select Academy Week (Monday to Saturday):</div>
+              <WeekSelectorBar mondayISO={selectedMonday} onChangeMonday={setSelectedMonday}/>
             </div>
             {existingReport ? (<button type="button" onClick={() => toggleReportPublish(existingReport.id)} className={`px-3 py-1.5 rounded-full text-xs font-semibold border cursor-pointer ${existingReport.status === 'Published'
                     ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
